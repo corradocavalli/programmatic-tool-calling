@@ -43,13 +43,13 @@ Standard Tool Calling:
                           context       context      floods context
 
 Programmatic Tool Calling (PTC):
-┌──────┐    ┌───────┐    ┌─────────────────────┐    ┌───────┐
+┌──────┐    ┌───────┐    ┌────────────────────-─┐    ┌───────┐
 │Prompt│───>│Claude │───>│  Sandbox (Python)    │───>│Claude │───> Final Answer
 └──────┘    │writes │    │  await tool1()       │    └───────┘
             │Python │    │  await tool2()       │     Only print()
             │code   │    │  filter, aggregate   │     output enters
             └───────┘    │  print(summary)      │     context
-                         └─────────────────────┘
+                         └─────────────────────-┘
 ```
 
 ## Project Structure
@@ -131,6 +131,34 @@ Here is the metric comparison table from an actual run:
 
 > [!NOTE]
 > Exact numbers vary per run. The relative difference is the key takeaway.
+
+### Generated Sandbox Code
+
+During PTC execution, Claude autonomously writes Python code that runs inside the sandbox. This code orchestrates tool calls, processes results, and builds the final analysis, all without putting raw data into the context window.
+
+Here is an example of a code block Claude generated during a run, fetching expenses and budgets in parallel:
+
+```python
+import asyncio
+
+async def get_all_data():
+    members = await tool.get_team_members(department="engineering")
+    member_ids = [m["employee_id"] for m in members["team_members"]]
+
+    tasks = []
+    for mid in member_ids:
+        tasks.append(tool.get_expenses(employee_id=mid, year=2024, quarter=4))
+        tasks.append(tool.get_custom_budget(employee_id=mid, fiscal_year=2024))
+
+    results = await asyncio.gather(*tasks)
+    # results alternates: expenses_0, budget_0, expenses_1, budget_1, ...
+    return members, results
+
+members, results = await get_all_data()
+print(f"Got {len(members['team_members'])} members, {len(results)} result sets")
+```
+
+All 16 tool results stayed inside the sandbox. Claude processed them there and produced a concise summary as its final response.
 
 ## Key Concepts
 
