@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+dist/
+*.egg-info/
+.venv/
+
+
+.copilot-tracking/
+
+
